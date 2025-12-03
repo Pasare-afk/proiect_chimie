@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joc Reciclare Plastic</title>
+    <style>
+        /* CSS - Stilurile jocului */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        h1 { color: #2c3e50; margin-bottom: 10px; }
+        p { color: #555; max-width: 600px; text-align: center; }
+
+        #game-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 800px;
+            position: relative;
+        }
+
+        #score-board {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #27ae60;
+        }
+
+        /* Zona unde apare gunoiul */
+        #trash-spawner {
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 10px;
+            background-color: #f9f9f9;
+        }
+
+        /* Obiectul care trebuie reciclat */
+        .trash-item {
+            font-size: 4rem;
+            cursor: grab;
+            transition: transform 0.2s;
+            animation: popIn 0.5s ease;
+        }
+        
+        .trash-item:active { cursor: grabbing; transform: scale(1.1); }
+        .trash-label { display: block; font-size: 1rem; color: #333; margin-top: 5px; }
+
+        /* Containerele de gunoi */
+        #bins-container {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .bin {
+            width: 140px;
+            height: 180px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 20px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+
+        .bin:hover { transform: translateY(-5px); }
+        .bin-icon { font-size: 3rem; margin-bottom: 10px; }
+        .bin-name { font-size: 1.2rem; }
+        .bin-desc { font-size: 0.8rem; opacity: 0.9; }
+
+        /* Culori specifice pentru tomberoane */
+        #bin-pet { background: linear-gradient(to bottom, #f1c40f, #f39c12); border-bottom: 5px solid #d35400; }
+        #bin-pvc { background: linear-gradient(to bottom, #e74c3c, #c0392b); border-bottom: 5px solid #96281b; }
+        #bin-pp { background: linear-gradient(to bottom, #3498db, #2980b9); border-bottom: 5px solid #1c5980; }
+        #bin-ps { background: linear-gradient(to bottom, #95a5a6, #7f8c8d); border-bottom: 5px solid #566573; }
+
+        /* Mesaje feedback */
+        #message {
+            margin-top: 20px;
+            height: 40px;
+            font-weight: bold;
+        }
+        .correct { color: green; }
+        .wrong { color: red; }
+
+        /* Animații */
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @media (max-width: 600px) {
+            .bin { width: 45%; margin-bottom: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>♻️ Maestru Reciclării</h1>
+    <p>Trage obiectul în tomberonul corect sau dă click pe tomberon!</p>
+
+    <div id="game-container">
+        <div id="score-board">Scor: <span id="score">0</span></div>
+
+        <div id="trash-spawner">
+            </div>
+
+        <div id="message"></div>
+
+        <div id="bins-container">
+            <div class="bin" id="bin-pet" onclick="checkBin('PET')">
+                <div class="bin-icon">1</div>
+                <div class="bin-name">PET</div>
+                
+            </div>
+
+            <div class="bin" id="bin-pvc" onclick="checkBin('PVC')">
+                <div class="bin-icon">3</div>
+                <div class="bin-name">PVC</div>
+                
+            </div>
+
+            <div class="bin" id="bin-pp" onclick="checkBin('PP')">
+                <div class="bin-icon">5</div>
+                <div class="bin-name">PP</div>
+            
+            </div>
+
+            <div class="bin" id="bin-ps" onclick="checkBin('PS')">
+                <div class="bin-icon">6</div>
+                <div class="bin-name">PS</div>
+              
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGICA JOCULUI ---
+
+        // Baza de date cu obiecte conform descrierii tale
+        const trashItems = [
+            // PET (1)
+            { name: "Sticlă de Apă", type: "PET", icon: "🥤", hint: "PET-ul este folosit cel mai des la băuturi." },
+            { name: "Recipient Sos", type: "PET", icon: "🌭", hint: "Recipientele pentru sosuri sunt PET (1)." },
+            // PVC (3)
+            { name: "Peliculă Alimentară", type: "PVC", icon: "🍱", hint: "Folia transparentă este adesea PVC (3)." },
+            { name: "Jucărie Plastic", type: "PVC", icon: "🧸", hint: "Multe jucării sunt făcute din PVC." },
+            { name: "Cablu Electric", type: "PVC", icon: "🔌", hint: "Stratul protector al cablurilor este PVC." },
+            // PP (5)
+            { name: "Pahar Iaurt", type: "PP", icon: "🥣", hint: "PP (5) este folosit la recipientele de iaurt." },
+            { name: "Sticlă Sirop", type: "PP", icon: "🍯", hint: "Siropurile vin adesea în plastic PP." },
+            { name: "Capac de Sticlă", type: "PP", icon: "🔵", hint: "Capacele sticlelor sunt de obicei din PP." },
+            // PS (6)
+            { name: "Caserolă Mâncare", type: "PS", icon: "🥡", hint: "Polistirenul este folosit la ambalaje termice." },
+            { name: "Bucată Polistiren", type: "PS", icon: "📦", hint: "Styrofoam-ul este folosit la izolații." },
+            { name: "Pahar Cafea Unică", type: "PS", icon: "☕", hint: "Paharele de unică folosință pot fi PS." }
+        ];
+
+        let currentItem = null;
+        let score = 0;
+        const scoreEl = document.getElementById('score');
+        const spawnerEl = document.getElementById('trash-spawner');
+        const messageEl = document.getElementById('message');
+
+        // Funcție pentru a genera un obiect random
+        function spawnTrash() {
+            // Curăță zona
+            spawnerEl.innerHTML = '';
+            messageEl.innerText = '';
+            
+            // Alege un obiect aleatoriu
+            const randomIndex = Math.floor(Math.random() * trashItems.length);
+            currentItem = trashItems[randomIndex];
+
+            // Creează elementul vizual
+            const trashDiv = document.createElement('div');
+            trashDiv.className = 'trash-item-container';
+            trashDiv.innerHTML = `
+                <div class="trash-item" draggable="true" id="drag-item">${currentItem.icon}</div>
+                <span class="trash-label">${currentItem.name}</span>
+            `;
+            
+            // Adaugă funcționalitate Drag & Drop
+            const dragItem = trashDiv.querySelector('#drag-item');
+            dragItem.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData("text/plain", currentItem.type);
+            });
+
+            spawnerEl.appendChild(trashDiv);
+        }
+
+        // Funcție verifică răspunsul (click sau drop)
+        function checkBin(selectedType) {
+            if (!currentItem) return;
+
+            if (selectedType === currentItem.type) {
+                // Răspuns CORECT
+                score += 10;
+                scoreEl.innerText = score;
+                messageEl.innerHTML = `<span class="correct">Corect! ${currentItem.name} merge la ${selectedType}.</span>`;
+                playSound(true);
+                
+                // Generăm următorul obiect după o scurtă pauză
+                setTimeout(spawnTrash, 1500);
+            } else {
+                // Răspuns GREȘIT
+                score -= 5;
+                if(score < 0) score = 0;
+                scoreEl.innerText = score;
+                messageEl.innerHTML = `<span class="wrong">Greșit! ${currentItem.hint}</span>`;
+                playSound(false);
+            }
+        }
+
+        // Configurare Drag & Drop pe tomberoane
+        const bins = document.querySelectorAll('.bin');
+        bins.forEach(bin => {
+            bin.addEventListener('dragover', (e) => {
+                e.preventDefault(); // Permite drop
+                bin.style.transform = 'scale(1.05)';
+            });
+
+            bin.addEventListener('dragleave', () => {
+                bin.style.transform = 'scale(1)';
+            });
+
+            bin.addEventListener('drop', (e) => {
+                e.preventDefault();
+                bin.style.transform = 'scale(1)';
+                // Extragem tipul tomberonului din ID (ex: bin-pet -> PET)
+                const binType = bin.id.split('-')[1].toUpperCase();
+                checkBin(binType);
+            });
+        });
+
+        // Simulare sunete (opțional, folosind Web Audio API simplu sau doar vizual)
+        function playSound(success) {
+            // Aici am putea adăuga sunete reale, momentan e doar placeholder pentru logică
+            const color = success ? '#dff0d8' : '#f2dede';
+            document.body.style.backgroundColor = color;
+            setTimeout(() => {
+                document.body.style.backgroundColor = '#eef2f3';
+            }, 300);
+        }
+
+        // Start joc
+        spawnTrash();
+
+    </script>
+</body>
+</html>
